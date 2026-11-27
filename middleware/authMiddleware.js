@@ -5,10 +5,26 @@ import redisClient from "../Config/redisConfig.js";
 
 const authMiddleware = async (req, res, next) => {
 
-    const { Token } = req.cookies;
+    const authorization = req.get("authorization");
+    let token;
+
+    /// hume to token se matlab hai auth header se aayi ya fir cookie se set kar denge
+    if (authorization) {
+        const bearerMatch = authorization.match(/^Bearer\s+(.+)$/i);
+
+        if (!bearerMatch || !bearerMatch[1].trim()) {
+            return res.status(401).json({
+                msg: "Invalid authorization header"
+            });
+        }
+
+        token = bearerMatch[1].trim();
+    } else {
+        token = req.cookies?.Token;
+    }
 
     // 1. Token check....
-    if (!Token) {
+    if (!token) {
         return res.status(401).json({
             "msg": "Please login first"
         })
@@ -17,11 +33,11 @@ const authMiddleware = async (req, res, next) => {
     try {
 
         // 2. Verify token is correct or not// 
-        const payload = jwt.verify(Token, process.env.JWT_KEY);
-
+        const payload = jwt.verify(token, process.env.JWT_KEY);
+        console.log("PAYLOAD",payload);
         
         // 3. kya yeh block hai means koi user logut kar diya to...
-        const blockedToken = await redisClient.get(`token:invalid:${Token}`);
+        const blockedToken = await redisClient.get(`token:invalid:${token}`);
 
         if (blockedToken) {
             return res.status(401).json({
@@ -31,12 +47,18 @@ const authMiddleware = async (req, res, next) => {
 
         req.userId = payload.id;
         req.tokenPayload = payload;
-        req.token = Token;
+        req.token = token;
 
         next();
 
     }
     catch (err) {
+        if (["JsonWebTokenError", "TokenExpiredError", "NotBeforeError"].includes(err.name)) {
+            return res.status(401).json({
+                msg: "Invalid or expired token. Please login again."
+            });
+        }
+
         if (err.name === "JsonWebTokenError") {
             // Agar token change hua hai ya galat format mein hai
             console.log("Error: Token ke saath chhedkhani hui hai! (" + err.message + ")");

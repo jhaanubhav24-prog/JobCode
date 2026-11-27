@@ -22,7 +22,7 @@ app.use('/user', userRouter);
 const startServer = async () => {
     try {
         await connectDb();
-        await redisClient();
+        await redisClient.connect();
 
 
         app.listen(process.env.PORT, () => {
