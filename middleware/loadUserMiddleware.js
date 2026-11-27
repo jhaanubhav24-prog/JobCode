@@ -1,0 +1,38 @@
+import User from "../Models/userModel.js";
+
+
+const loadUserMiddleware = async (req,res,next)=>{
+
+    const token = req.token;
+    const id = req.userId;
+
+    try
+    {
+        if(!id)
+        {
+            return res.status(401).json({
+                msg:"Please Login again..."
+            })
+        }
+
+        const existingUser = await User.findById(id);
+
+        if(!existingUser)
+        {
+            return res.status(404).json({
+                msg:"User not found....."
+            });
+        }
+
+        req.user = existingUser;
+        next();
+    }
+    catch(err)
+    {
+        console.log("In loadUserMiddleware",err.message);
+        res.status(500).json({
+            msg:"Internal Server Error"
+        })
+    }
+
+}
